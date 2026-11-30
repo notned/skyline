@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#132238">
+<title>Skyline weather</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <section id="forecast" class="view">
+    <div class="sky">
+      <canvas id="skyCanvas" role="img" aria-label="Picture of the sky at the selected time"></canvas>
+      <div class="sky-top">
+        <div><h1 id="place"></h1><p id="when"></p></div>
+        <div class="actions"><button id="fav" type="button">Save</button><button id="def" type="button">Make default</button></div>
+      </div>
+      <div class="sky-now"><span id="temp"></span><p id="summary"></p></div>
+    </div>
+    <div class="below">
+      <nav id="favs" aria-label="Saved places"></nav>
+      <p id="status" role="status"></p>
+      <div class="scrub">
+        <p class="hint">Drag along the line to move through the next 10 days.</p>
+        <div id="ribbonWrap" tabindex="0" role="slider" aria-label="Forecast time"><canvas id="ribbon"></canvas></div>
+        <button id="nowBtn" type="button">Back to now</button>
+      </div>
+      <dl id="readings"></dl>
+      <h2>Days ahead</h2>
+      <ol id="days"></ol>
+    </div>
+  </section>
+
+  <section id="maps" class="view" hidden>
+    <header><h1>Maps</h1>
+      <div class="seg" id="region"><button data-v="uk">UK</button><button data-v="europe">Atlantic and Europe</button></div>
+      <div class="seg" id="layer"><button data-v="rain">Rain and pressure</button><button data-v="temp">Temperature</button><button data-v="wind">Wind</button><button data-v="cloud">Cloud</button></div>
+    </header>
+    <p id="mapStatus" role="status"></p>
+    <div class="mapbox"><canvas id="mapCanvas" role="img" aria-label="Weather map"></canvas></div>
+    <div class="mapctl"><button id="play" type="button">Play</button><input id="mapTime" type="range" min="0" max="0" value="0" aria-label="Map time"><output id="mapWhen"></output></div>
+    <div id="legend"></div>
+  </section>
+
+  <section id="search" class="view" hidden>
+    <header><h1>Find a place</h1></header>
+    <form id="searchForm"><input id="q" type="search" placeholder="Town or village" autocomplete="off" aria-label="Town or village"><button>Search</button></form>
+    <button id="locate" type="button">Use where I am now</button>
+    <p id="searchStatus" role="status"></p>
+    <ul id="results"></ul>
+    <h2>Saved places</h2>
+    <ul id="saved"></ul>
+  </section>
+  <footer>Forecast model: ECMWF IFS, via <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Place names: GeoNames. Outlines: Natural Earth. These are model forecasts, not station observations.</footer>
+</main>
+<nav class="tabs">
+  <button data-view="forecast">Forecast</button><button data-view="maps">Maps</button><button data-view="search">Places</button>
+</nav>
+<script src="coast.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
