@@ -162,7 +162,7 @@ function paint(dt){
     const rg=g.createRadialGradient(0,0,0,0,0,c.r);rg.addColorStop(0,`rgba(${rgb},${c.a})`);rg.addColorStop(.6,`rgba(${rgb},${c.a*.7})`);rg.addColorStop(1,`rgba(${rgb},0)`);
     g.fillStyle=rg;g.beginPath();g.arc(0,0,c.r,0,7);g.fill();g.restore();
   }
-  if(s.fog){g.fillStyle='rgba(190,198,204,.55)';g.fillRect(0,SH*.3,SW,SH*.7)}
+  if(s.fog) paintFog(g,s,dt);
   g.strokeStyle='rgba(210,232,255,.65)';g.fillStyle='rgba(255,255,255,.9)';g.lineWidth=1.3;
   const slant=Math.max(-1,Math.min(1,s.vx/35));
   for(const d of drops){
@@ -170,6 +170,22 @@ function paint(dt){
     if(d.y>SH){d.y-=SH} if(d.x>SW)d.x-=SW; if(d.x<0)d.x+=SW;
     if(s.snow){g.beginPath();g.arc(d.x,d.y,2*d.s,0,7);g.fill()}
     else{g.beginPath();g.moveTo(d.x,d.y);g.lineTo(d.x-slant*13*d.s,d.y-13*d.s);g.stroke()}
+  }
+}
+// Fog: a haze that thickens gradually towards the ground, with soft banks drifting through it. No hard edges.
+function paintFog(g,s,dt){
+  const k=.45+s.light*.55, rgb=[188,197,206].map(v=>Math.round(v*k)).join(',');
+  const haze=g.createLinearGradient(0,0,0,SH);
+  [[0,.04],[.2,.1],[.4,.24],[.6,.42],[.8,.55],[1,.62]].forEach(([at,a])=>haze.addColorStop(at,`rgba(${rgb},${a})`));
+  g.fillStyle=haze;g.fillRect(0,0,SW,SH);
+  s.drift=(s.drift||0)+dt*(6+Math.min(Math.abs(s.vx),20))*(s.vx<0?-1:1);
+  for(let i=0;i<14;i++){
+    const rx=SW*(.45+rnd(i+11)*.45), ry=SH*(.05+rnd(i+23)*.08), span=SW+rx*2;
+    const x=(((rnd(i+5)*span+s.drift*(.4+rnd(i+31)))%span)+span)%span-rx, y=SH*(.32+rnd(i+41)*.66);
+    g.save();g.translate(x,y);g.scale(rx/100,ry/100);
+    const bank=g.createRadialGradient(0,0,0,0,0,100);
+    bank.addColorStop(0,`rgba(${rgb},.28)`);bank.addColorStop(.5,`rgba(${rgb},.16)`);bank.addColorStop(1,`rgba(${rgb},0)`);
+    g.fillStyle=bank;g.beginPath();g.arc(0,0,100,0,7);g.fill();g.restore();
   }
 }
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!$('#forecast').hidden&&!document.hidden&&data)paint(dt);requestAnimationFrame(frame)}
