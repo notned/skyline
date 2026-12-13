@@ -13,25 +13,41 @@
 <body>
 <main>
   <section id="forecast" class="view">
-    <div class="sky">
-      <canvas id="skyCanvas" role="img" aria-label="Picture of the sky at the selected time"></canvas>
-      <div class="sky-top">
-        <div><h1 id="place"></h1><p id="when"></p></div>
-        <div class="actions"><button id="fav" type="button">Save</button><button id="def" type="button">Make default</button></div>
+    <header class="place-bar">
+      <h1 id="place"></h1>
+      <div class="actions"><button id="fav" type="button">Save</button><button id="def" type="button">Make default</button></div>
+    </header>
+    <nav id="favs" aria-label="Saved places"></nav>
+    <p id="status" role="status"></p>
+    <div class="skyline">
+      <div class="readout">
+        <p id="when"></p>
+        <ul class="key">
+          <li><b id="kTemp"></b><span class="lab"><i class="sw swt"></i>Temp</span></li>
+          <li><b id="kRain"></b><span class="lab"><i class="sw swr"></i>Rain</span></li>
+          <li><b id="kWind"></b><span class="lab"><svg class="sw sww" viewBox="-8 -8 16 16" aria-hidden="true"><path d="M0-7 5 5 0 2-5 5Z"/></svg><span class="from">from</span><span id="kWindDir">Wind</span></span></li>
+          <li><b id="kPress"></b><span class="lab"><i class="sw swp"></i>Pressure</span></li>
+        </ul>
       </div>
-      <div class="sky-now"><span id="temp"></span><p id="summary"></p></div>
+      <div id="ribbonWrap" tabindex="0" role="slider" aria-label="Forecast time"><canvas id="ribbon"></canvas></div>
+      <div class="stepper" role="group" aria-label="Step through time">
+        <button type="button" data-step="-24" aria-label="Back one day">&lsaquo; Day</button>
+        <button type="button" data-step="-1" aria-label="Back one hour">&lsaquo; Hour</button>
+        <button type="button" id="nowBtn" aria-label="Back to now">Now</button>
+        <button type="button" data-step="1" aria-label="Forward one hour">Hour &rsaquo;</button>
+        <button type="button" data-step="24" aria-label="Forward one day">Day &rsaquo;</button>
+      </div>
     </div>
-    <div class="below">
-      <nav id="favs" aria-label="Saved places"></nav>
-      <p id="status" role="status"></p>
-      <div class="scrub">
-        <p class="hint">Drag along the line to move through the next 10 days.</p>
-        <div id="ribbonWrap" tabindex="0" role="slider" aria-label="Forecast time"><canvas id="ribbon"></canvas></div>
-        <button id="nowBtn" type="button">Back to now</button>
+    <div class="lower">
+      <div class="sky">
+        <canvas id="skyCanvas" role="img" aria-label="Picture of the sky at the selected time"></canvas>
+        <div class="sky-now"><span id="temp"></span><p id="summary"></p></div>
       </div>
-      <dl id="readings"></dl>
-      <h2>Days ahead</h2>
-      <ol id="days"></ol>
+      <div class="below">
+        <dl id="readings"></dl>
+        <h2>Days ahead</h2>
+        <ol id="days"></ol>
+      </div>
     </div>
   </section>
 

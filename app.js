@@ -43,7 +43,7 @@ async function openPlace(p){
     $('#status').textContent=cached?'Could not update. Showing the forecast saved '+new Date(cached.at).toLocaleString('en-GB')+'.':'Could not get the forecast. Check your connection, then tap the place again.';
   }
 }
-function clearForecast(){['#temp','#summary','#when'].forEach(s=>$(s).textContent='');$('#readings').replaceChildren();$('#days').replaceChildren();for(const c of ['#skyCanvas','#ribbon']){const x=$(c);x.getContext('2d').clearRect(0,0,x.width,x.height)}}
+function clearForecast(){['#temp','#summary','#when','#kTemp','#kRain','#kWind','#kPress'].forEach(s=>$(s).textContent='');$('#readings').replaceChildren();$('#days').replaceChildren();for(const c of ['#skyCanvas','#ribbon']){const x=$(c);x.getContext('2d').clearRect(0,0,x.width,x.height)}}
 function useData(d){
   data=d; const local=Date.now()+d.utc_offset_seconds*1000;
   nowIdx=Math.max(0,d.hourly.time.findLastIndex(t=>asDate(t).getTime()<=local));
@@ -72,6 +72,12 @@ function select(i){
   $('#when').textContent=(k===nowIdx?'Forecast for now, ':'')+dayTime(h.time[k]);
   $('#temp').textContent=n(h.temperature_2m[k])+'°';
   $('#summary').textContent=`${words(h,k)}. Feels like ${n(h.apparent_temperature[k])}°.`;
+  $('#kTemp').textContent=n(h.temperature_2m[k])+'°';
+  $('#kRain').textContent=n(h.precipitation[k],1)+' mm/h';
+  $('#kWind').textContent=n(h.wind_speed_10m[k])+' mph';
+  $('#kWindDir').textContent=compass(h.wind_direction_10m[k]);
+  $('#kPress').textContent=n(h.pressure_msl[k])+' hPa';
+  $$('[data-step]').forEach(b=>{b.disabled=+b.dataset.step<0?k===0:k===h.time.length-1});
   const rows=[
     ['Rain and snow',n(h.precipitation[k],1)+' mm',`${n(h.precipitation_probability[k])}% chance, in the hour`],
     ['Wind',n(h.wind_speed_10m[k])+' mph',`from ${compass(h.wind_direction_10m[k])}`],
@@ -92,29 +98,94 @@ function drawDays(){
   $('#days').replaceChildren(...d.time.map((t,i)=>{
     const li=el('li'),b=el('button',null,{type:'button'});
     b.append(el('span',fmt(t,{weekday:'short',day:'numeric',month:'short'})),el('span',n(d.precipitation_sum[i],1)+' mm',{class:'rainsum'}),el('span',`${n(d.temperature_2m_max[i])}° / ${n(d.temperature_2m_min[i])}°`));
-    b.onclick=()=>{select(data.hourly.time.indexOf(t+'T12:00'));$('.sky').scrollIntoView({behavior:calm?'auto':'smooth'})};
+    b.onclick=()=>{select(data.hourly.time.indexOf(t+'T12:00'));$('.skyline').scrollIntoView({behavior:calm?'auto':'smooth'})};
     li.append(b);return li}));
 }
 
 function fit(c){const r=c.getBoundingClientRect(),s=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,r.width*s);c.height=Math.max(1,r.height*s);const g=c.getContext('2d');g.setTransform(s,0,0,s,0,0);return [g,r.width,r.height]}
+const RIB={l:36,r:40};
+const TEMP_STOPS=[[-10,[10,31,110]],[0,[42,99,209]],[10,[47,166,160]],[20,[232,184,48]],[30,[224,102,42]],[40,[138,15,31]]];
+const tempRGB=v=>colour(TEMP_STOPS,Math.max(-10,Math.min(40,v))).map(Math.round).join(',');
+const hm=t=>+t.slice(11,13)*60+ +t.slice(14,16);
+const windClass=mph=>mph<3?0:mph<13?1:mph<25?2:3; // none, low, medium, high
 function drawRibbon(){
   if(!data||$('#forecast').hidden) return;
-  const [g,W,H]=fit($('#ribbon')), h=data.hourly, N=h.time.length, x=i=>i/(N-1)*W;
-  const ink=getComputedStyle(document.body).color, rain=getComputedStyle(document.documentElement).getPropertyValue('--rain');
-  const lo=Math.min(...h.temperature_2m), hi=Math.max(...h.temperature_2m), y=v=>30+(hi-v)/(hi-lo||1)*(H-70);
-  g.font='12px "Atkinson Hyperlegible",sans-serif';
-  h.time.forEach((t,i)=>{if(t.endsWith('00:00')){g.fillStyle=ink;g.globalAlpha=.15;g.fillRect(x(i),0,1,H);g.globalAlpha=.7;if(W>600||(i/24)%2===0)g.fillText(fmt(t,{weekday:'short'}),x(i)+3,H-5)}});
-  g.globalAlpha=.85;g.fillStyle=rain;
-  h.precipitation.forEach((p,i)=>{if(p>0){const bh=Math.min(1,Math.sqrt(p/8))*45;g.fillRect(x(i),H-20-bh,Math.max(1,W/N),bh)}});
-  g.globalAlpha=1;g.strokeStyle=ink;g.lineWidth=2;g.beginPath();h.temperature_2m.forEach((v,i)=>i?g.lineTo(x(i),y(v)):g.moveTo(x(i),y(v)));g.stroke();
-  g.fillStyle=ink;g.fillText(`${n(lo)}° to ${n(hi)}°`,6,14);
-  g.fillStyle='#f2b134';g.fillRect(x(idx)-1.5,0,3,H);g.beginPath();g.arc(x(idx),y(h.temperature_2m[idx]),6,0,7);g.fill();
+  const [g,W,H]=fit($('#ribbon')), h=data.hourly, d=data.daily, N=h.time.length;
+  const cs=getComputedStyle(document.documentElement), ink=getComputedStyle(document.body).color;
+  const rainC=cs.getPropertyValue('--rain').trim(), pressC=cs.getPropertyValue('--press').trim(), cardC=cs.getPropertyValue('--card').trim();
+  const narrow=W<520, L=narrow?34:44, R=narrow?42:52, laneH=narrow?38:46, footH=20;
+  RIB.l=L;RIB.r=R;
+  const pw=W-L-R, top=laneH+6, bot=H-footH, ph=Math.max(10,bot-top), step=pw/(N-1), bw=Math.max(1.2,step+.4), x=i=>L+i*step;
+  let lo=Math.floor((Math.min(...h.temperature_2m)-2)/5)*5, hi=Math.ceil((Math.max(...h.temperature_2m)+2)/5)*5;
+  if(hi-lo<15) hi=lo+15;
+  const ty=v=>bot-(v-lo)/(hi-lo)*ph, py=v=>bot-(Math.max(970,Math.min(1040,v))-970)/70*ph;
+  g.clearRect(0,0,W,H); g.textBaseline='middle';
+  g.font='11px "Atkinson Hyperlegible",system-ui,sans-serif';
+  // night hours, lightly shaded
+  g.fillStyle=ink; g.globalAlpha=.07;
+  let run=null; const night=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10)),m=hm(t);return di>=0&&(m<hm(d.sunrise[di])||m>=hm(d.sunset[di]))};
+  for(let i=0;i<=N;i++){const nt=i<N&&night(i);if(nt&&run===null)run=i;if(!nt&&run!==null){g.fillRect(Math.max(L,x(run)-step/2),0,Math.min(x(i-1)+step/2,L+pw)-Math.max(L,x(run)-step/2),bot);run=null}}
+  // temperature gridlines and labels
+  g.textAlign='right'; const gs=(hi-lo)>40?10:5;
+  for(let v=lo;v<=hi;v+=gs){const y=ty(v);g.fillStyle=ink;g.globalAlpha=.13;g.fillRect(L,y,pw,1);g.globalAlpha=.75;g.fillText(v+'°',L-5,y)}
+  // day dividers and labels
+  g.textAlign='center';
+  h.time.forEach((t,i)=>{if(!t.endsWith('T00:00'))return;
+    g.fillStyle=ink;g.globalAlpha=.16;g.fillRect(x(i),0,1,bot+4);g.globalAlpha=.75;
+    g.fillText(fmt(t,step*24>=58?{weekday:'short',day:'numeric'}:step*24>=36?{weekday:'short'}:{weekday:'narrow'}),x((i+Math.min(i+23,N-1))/2),bot+11)});
+  // wind lane
+  g.globalAlpha=.15;g.fillStyle=ink;g.fillRect(L,laneH+2,pw,1);
+  g.globalAlpha=.7;g.textAlign='right';g.fillText('Wind',L-5,laneH/2+1);
+  let sh=1; for(const c of [1,2,3,6,12,24]){sh=c;if(step*c>=(narrow?22:30))break}
+  const sizes=[0,5.5,9,13.5].map(v=>v*(narrow?1:1.15));
+  for(let i=Math.floor(sh/2);i<N;i+=sh){
+    const cls=windClass(h.wind_speed_10m[i]);
+    g.save();g.translate(x(i),laneH/2+1);g.globalAlpha=.85;g.fillStyle=ink;
+    if(!cls){g.beginPath();g.arc(0,0,1.8,0,7);g.fill()}
+    else{const s=sizes[cls];g.rotate((h.wind_direction_10m[i]+180)*Math.PI/180);g.beginPath();g.moveTo(0,-s);g.lineTo(s*.62,s*.7);g.lineTo(0,s*.3);g.lineTo(-s*.62,s*.7);g.closePath();g.fill()}
+    g.restore();
+  }
+  // temperature silhouette, rain bars
+  const fillG=g.createLinearGradient(L,0,L+pw,0);
+  h.temperature_2m.forEach((v,i)=>fillG.addColorStop(i/(N-1),`rgba(${tempRGB(v)},.17)`));
+  g.globalAlpha=1;g.fillStyle=fillG;g.beginPath();g.moveTo(x(0),bot);
+  h.temperature_2m.forEach((v,i)=>g.lineTo(x(i),ty(v)));g.lineTo(x(N-1),bot);g.closePath();g.fill();
+  g.fillStyle=rainC;g.globalAlpha=.85;
+  h.precipitation.forEach((p,i)=>{if(p>0){const bh=Math.min(1,Math.sqrt(p/6))*ph*.3;g.fillRect(x(i)-bw/2,bot-bh,bw,bh)}});
+  // pressure, 970 to 1040 over the full height
+  g.setLineDash([7,5]);g.lineWidth=2.2;g.strokeStyle=pressC;g.globalAlpha=.95;g.lineJoin='round';g.beginPath();
+  h.pressure_msl.forEach((v,i)=>i?g.lineTo(x(i),py(v)):g.moveTo(x(i),py(v)));g.stroke();g.setLineDash([]);
+  // temperature line, coloured by value
+  g.lineCap='round';g.lineJoin='round';g.globalAlpha=.9;g.strokeStyle=cardC;g.lineWidth=6;g.beginPath();
+  h.temperature_2m.forEach((v,i)=>i?g.lineTo(x(i),ty(v)):g.moveTo(x(i),ty(v)));g.stroke();
+  g.globalAlpha=1;g.lineWidth=3.5;
+  for(let i=1;i<N;i++){g.strokeStyle=`rgb(${tempRGB((h.temperature_2m[i-1]+h.temperature_2m[i])/2)})`;g.beginPath();g.moveTo(x(i-1),ty(h.temperature_2m[i-1]));g.lineTo(x(i),ty(h.temperature_2m[i]));g.stroke()}
+  // pressure axis, right
+  g.textAlign='left';g.fillStyle=pressC;g.globalAlpha=.95;
+  (ph>=300?[970,980,990,1000,1010,1020,1030,1040]:[970,1005,1040]).forEach(p=>{const y=py(p);g.fillRect(W-R,y,4,1);g.fillText(String(p),W-R+7,y)});
+  g.fillText('hPa',W-R+7,top-20);
+  // now marker and selected time
+  const sx=x(idx), nx=x(nowIdx);
+  if(Math.abs(sx-nx)>2){g.fillStyle=ink;g.globalAlpha=.35;g.fillRect(nx,laneH+4,1,bot-laneH-4);if(Math.abs(sx-nx)>30){g.globalAlpha=.7;g.textAlign='left';g.fillText('now',nx+4,top+8)}}
+  g.globalAlpha=1;g.fillStyle='#f2b134';g.fillRect(sx-1.25,0,2.5,bot+4);
+  g.lineWidth=2.5;g.strokeStyle=cardC;
+  g.fillStyle=`rgb(${tempRGB(h.temperature_2m[idx])})`;g.beginPath();g.arc(sx,ty(h.temperature_2m[idx]),6,0,7);g.fill();g.stroke();
+  g.fillStyle=pressC;g.beginPath();g.arc(sx,py(h.pressure_msl[idx]),5,0,7);g.fill();g.stroke();
 }
 const rw=$('#ribbonWrap');
-const scrubTo=e=>{if(!data)return;const r=rw.getBoundingClientRect();select(Math.round((e.clientX-r.left)/r.width*(data.hourly.time.length-1)))};
+const scrubTo=e=>{if(!data)return;const r=rw.getBoundingClientRect(),N=data.hourly.time.length,f=(e.clientX-r.left-RIB.l)/(r.width-RIB.l-RIB.r);select(Math.round(Math.max(0,Math.min(1,f))*(N-1)))};
 rw.onpointerdown=e=>{rw.setPointerCapture(e.pointerId);scrubTo(e)};
 rw.onpointermove=e=>{if(rw.hasPointerCapture(e.pointerId))scrubTo(e)};
-rw.onkeydown=e=>{const step={ArrowLeft:-1,ArrowRight:1,PageDown:-24,PageUp:24}[e.key];if(step){e.preventDefault();select(idx+step)}};
+rw.onkeydown=e=>{const st={ArrowLeft:-1,ArrowRight:1,ArrowDown:-24,ArrowUp:24,PageDown:-24,PageUp:24,Home:-1e4,End:1e4}[e.key];if(st){e.preventDefault();select(idx+st)}};
+$$('[data-step]').forEach(b=>{
+  const st=+b.dataset.step; let wait,rep;
+  const stop=()=>{clearTimeout(wait);clearInterval(rep)};
+  b.addEventListener('pointerdown',e=>{if(!data||e.button>0||b.disabled)return;stop();select(idx+st);
+    if(Math.abs(st)===1)wait=setTimeout(()=>{rep=setInterval(()=>{if(b.disabled){stop();return}select(idx+st)},90)},450)});
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,stop));
+  document.addEventListener('pointerup',stop);
+  b.addEventListener('click',e=>{if(e.detail===0&&data)select(idx+st)}); // keyboard and screen readers
+});
 $('#nowBtn').onclick=()=>select(nowIdx);
 
 /* ---------- living sky ---------- */
