@@ -25,7 +25,7 @@ function show(view){
 $$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.view==='forecast'&&!place?'search':b.dataset.view));
 
 /* ---------- forecast ---------- */
-const HOURLY='temperature_2m,apparent_temperature,dew_point_2m,precipitation,snowfall,precipitation_probability,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,relative_humidity_2m';
+const HOURLY='cloud_cover,temperature_2m,apparent_temperature,dew_point_2m,precipitation,snowfall,precipitation_probability,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,relative_humidity_2m';
 async function openPlace(p){
   place=p; store.set('last',p); const mine=++request;
   show('forecast'); drawHeader();
@@ -69,7 +69,7 @@ function words(h,i){
 function select(i){
   if(!data) return; const h=data.hourly;
   idx=Math.max(0,Math.min(h.time.length-1,i)); const k=idx;
-  $('#when').textContent=(k===nowIdx?'Forecast for now, ':'')+dayTime(h.time[k]);
+  $('#when').textContent=(k===nowIdx?'Forecast for now, ':'')+dayTime(h.time[k])+', cloud '+n(h.cloud_cover?h.cloud_cover[k]:Math.max(h.cloud_cover_low[k],h.cloud_cover_mid[k],h.cloud_cover_high[k]))+'%';
   $('#temp').textContent=n(h.temperature_2m[k])+'°';
   $('#summary').textContent=`${words(h,k)}. Feels like ${n(h.apparent_temperature[k])}°.`;
   $('#kTemp').textContent=n(h.temperature_2m[k])+'°';
@@ -121,6 +121,11 @@ function drawRibbon(){
   const ty=v=>bot-(v-lo)/(hi-lo)*ph, py=v=>bot-(Math.max(970,Math.min(1040,v))-970)/70*ph;
   g.clearRect(0,0,W,H); g.textBaseline='middle';
   g.font='11px "Atkinson Hyperlegible",system-ui,sans-serif';
+  // total cloud cover as background shading: clearer sky is plain, overcast is a grey wash
+  const cc=i=>h.cloud_cover?h.cloud_cover[i]:Math.max(h.cloud_cover_low[i],h.cloud_cover_mid[i],h.cloud_cover_high[i]);
+  const cloudG=g.createLinearGradient(L,0,L+pw,0);
+  for(let i=0;i<N;i++)cloudG.addColorStop(i/(N-1),`rgba(150,160,178,${(.34*cc(i)/100).toFixed(3)})`);
+  g.globalAlpha=1;g.fillStyle=cloudG;g.fillRect(L,0,pw,bot);
   // night hours, lightly shaded
   g.fillStyle=ink; g.globalAlpha=.07;
   let run=null; const night=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10)),m=hm(t);return di>=0&&(m<hm(d.sunrise[di])||m>=hm(d.sunset[di]))};
