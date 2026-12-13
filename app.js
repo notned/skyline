@@ -113,7 +113,7 @@ function drawRibbon(){
   const [g,W,H]=fit($('#ribbon')), h=data.hourly, d=data.daily, N=h.time.length;
   const cs=getComputedStyle(document.documentElement), ink=getComputedStyle(document.body).color;
   const rainC=cs.getPropertyValue('--rain').trim(), pressC=cs.getPropertyValue('--press').trim(), cardC=cs.getPropertyValue('--card').trim();
-  const narrow=W<520, L=narrow?34:44, R=narrow?42:52, laneH=narrow?38:46, footH=20;
+  const narrow=W<520, L=8, R=8, laneH=narrow?38:46, footH=20;
   RIB.l=L;RIB.r=R;
   const pw=W-L-R, top=laneH+6, bot=H-footH, ph=Math.max(10,bot-top), step=pw/(N-1), bw=Math.max(1.2,step+.4), x=i=>L+i*step;
   let lo=Math.floor((Math.min(...h.temperature_2m)-2)/5)*5, hi=Math.ceil((Math.max(...h.temperature_2m)+2)/5)*5;
@@ -127,7 +127,7 @@ function drawRibbon(){
   for(let i=0;i<=N;i++){const nt=i<N&&night(i);if(nt&&run===null)run=i;if(!nt&&run!==null){g.fillRect(Math.max(L,x(run)-step/2),0,Math.min(x(i-1)+step/2,L+pw)-Math.max(L,x(run)-step/2),bot);run=null}}
   // temperature gridlines and labels
   g.textAlign='right'; const gs=(hi-lo)>40?10:5;
-  for(let v=lo;v<=hi;v+=gs){const y=ty(v);g.fillStyle=ink;g.globalAlpha=.13;g.fillRect(L,y,pw,1);g.globalAlpha=.75;g.fillText(v+'°',L-5,y)}
+  for(let v=lo;v<=hi;v+=gs){const y=ty(v);g.fillStyle=ink;g.globalAlpha=.13;g.fillRect(L,y,pw,1);}
   // day dividers and labels
   g.textAlign='center';
   h.time.forEach((t,i)=>{if(!t.endsWith('T00:00'))return;
@@ -135,8 +135,7 @@ function drawRibbon(){
     g.fillText(fmt(t,step*24>=58?{weekday:'short',day:'numeric'}:step*24>=36?{weekday:'short'}:{weekday:'narrow'}),x((i+Math.min(i+23,N-1))/2),bot+11)});
   // wind lane
   g.globalAlpha=.15;g.fillStyle=ink;g.fillRect(L,laneH+2,pw,1);
-  g.globalAlpha=.7;g.textAlign='right';g.fillText('Wind',L-5,laneH/2+1);
-  let sh=1; for(const c of [1,2,3,6,12,24]){sh=c;if(step*c>=(narrow?22:30))break}
+    let sh=1; for(const c of [1,2,3,6,12,24]){sh=c;if(step*c>=(narrow?22:30))break}
   const sizes=[0,5.5,9,13.5].map(v=>v*(narrow?1:1.15));
   for(let i=Math.floor(sh/2);i<N;i+=sh){
     const cls=windClass(h.wind_speed_10m[i]);
@@ -160,10 +159,6 @@ function drawRibbon(){
   h.temperature_2m.forEach((v,i)=>i?g.lineTo(x(i),ty(v)):g.moveTo(x(i),ty(v)));g.stroke();
   g.globalAlpha=1;g.lineWidth=3.5;
   for(let i=1;i<N;i++){g.strokeStyle=`rgb(${tempRGB((h.temperature_2m[i-1]+h.temperature_2m[i])/2)})`;g.beginPath();g.moveTo(x(i-1),ty(h.temperature_2m[i-1]));g.lineTo(x(i),ty(h.temperature_2m[i]));g.stroke()}
-  // pressure axis, right
-  g.textAlign='left';g.fillStyle=pressC;g.globalAlpha=.95;
-  (ph>=300?[970,980,990,1000,1010,1020,1030,1040]:[970,1005,1040]).forEach(p=>{const y=py(p);g.fillRect(W-R,y,4,1);g.fillText(String(p),W-R+7,y)});
-  g.fillText('hPa',W-R+7,top-20);
   // now marker and selected time
   const sx=x(idx), nx=x(nowIdx);
   if(Math.abs(sx-nx)>2){g.fillStyle=ink;g.globalAlpha=.35;g.fillRect(nx,laneH+4,1,bot-laneH-4);if(Math.abs(sx-nx)>30){g.globalAlpha=.7;g.textAlign='left';g.fillText('now',nx+4,top+8)}}
