@@ -20,9 +20,16 @@ function show(view){
   scrollTo(0,0);
   if(view==='maps') loadMap();
   if(view==='forecast'&&data) {sizeSky();drawRibbon()}
-  if(view==='search') drawSaved();
+  $('#stepbar').hidden=view!=='forecast'; closeMenu();
 }
-$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.view==='forecast'&&!place?'search':b.dataset.view));
+$$('.tabs button').forEach(b=>b.onclick=()=>{show(b.dataset.view);if(b.dataset.view==='forecast'&&!place)openMenu()});
+
+/* ---------- place menu ---------- */
+function openMenu(){$('#placePanel').hidden=false;$('#placeBtn').setAttribute('aria-expanded','true');drawSaved()}
+function closeMenu(){$('#placePanel').hidden=true;$('#placeBtn').setAttribute('aria-expanded','false')}
+$('#placeBtn').onclick=()=>{$('#placePanel').hidden?openMenu():closeMenu()};
+document.addEventListener('pointerdown',e=>{if(!$('#placePanel').hidden&&!e.target.closest('.place-bar'))closeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#placePanel').hidden){closeMenu();$('#placeBtn').focus()}});
 
 /* ---------- forecast ---------- */
 const HOURLY='cloud_cover,temperature_2m,apparent_temperature,dew_point_2m,precipitation,snowfall,precipitation_probability,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,relative_humidity_2m';
@@ -55,7 +62,7 @@ function drawHeader(){
   $('#fav').textContent=f?'Saved':'Save'; $('#fav').setAttribute('aria-pressed',f);
   const d=same(def,place);
   $('#def').textContent=d?'Default':'Make default'; $('#def').setAttribute('aria-pressed',d);
-  $('#favs').replaceChildren(...favs.map(p=>{const b=el('button',p.name,{type:'button','aria-pressed':same(p,place)});b.onclick=()=>openPlace(p);return b}));
+  drawSaved();
 }
 function saveFavs(){if(!store.set('favs',favs))$('#status').textContent='This browser is not letting the app save places.';}
 $('#fav').onclick=()=>{favs=favs.some(x=>same(x,place))?favs.filter(x=>!same(x,place)):[...favs,place];saveFavs();drawHeader()};
@@ -107,18 +114,24 @@ const RIB={l:36,r:40};
 const TEMP_STOPS=[[-10,[10,31,110]],[0,[42,99,209]],[10,[47,166,160]],[20,[232,184,48]],[30,[224,102,42]],[40,[138,15,31]]];
 const tempRGB=v=>colour(TEMP_STOPS,Math.max(-10,Math.min(40,v))).map(Math.round).join(',');
 const hm=t=>+t.slice(11,13)*60+ +t.slice(14,16);
+const PRESS_STOPS=dark=>dark?[[970,[150,104,240]],[1016,[228,132,176]],[1040,[255,160,52]]]:[[970,[104,62,196]],[1016,[196,92,140]],[1040,[230,114,12]]];
 const windClass=mph=>mph<3?0:mph<13?1:mph<25?2:3; // none, low, medium, high
 function drawRibbon(){
   if(!data||$('#forecast').hidden) return;
   const [g,W,H]=fit($('#ribbon')), h=data.hourly, d=data.daily, N=h.time.length;
   const cs=getComputedStyle(document.documentElement), ink=getComputedStyle(document.body).color;
-  const rainC=cs.getPropertyValue('--rain').trim(), pressC=cs.getPropertyValue('--press').trim(), cardC=cs.getPropertyValue('--card').trim();
+  const rainC=cs.getPropertyValue('--rain').trim(), cardC=cs.getPropertyValue('--card').trim();
   const narrow=W<520, L=8, R=8, laneH=narrow?38:46, footH=20;
   RIB.l=L;RIB.r=R;
   const pw=W-L-R, top=laneH+6, bot=H-footH, ph=Math.max(10,bot-top), step=pw/(N-1), bw=Math.max(1.2,step+.4), x=i=>L+i*step;
-  let lo=Math.floor((Math.min(...h.temperature_2m)-2)/5)*5, hi=Math.ceil((Math.max(...h.temperature_2m)+2)/5)*5;
-  if(hi-lo<15) hi=lo+15;
-  const ty=v=>bot-(v-lo)/(hi-lo)*ph, py=v=>bot-(Math.max(970,Math.min(1040,v))-970)/70*ph;
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches, pStops=PRESS_STOPS(dark);
+  const pressRGB=v=>colour(pStops,Math.max(970,Math.min(1040,v))).map(Math.round).join(',');
+  // both scales fit the data being shown
+  const tmin=Math.min(...h.temperature_2m), tmax=Math.max(...h.temperature_2m);
+  let lo=Math.floor(tmin-1), hi=Math.ceil(tmax+1); if(hi-lo<8){const m=(hi+lo)/2;lo=Math.floor(m-4);hi=lo+8}
+  const pmin=Math.min(...h.pressure_msl), pmax=Math.max(...h.pressure_msl);
+  let plo=Math.floor((pmin-1)/2)*2, phi=Math.ceil((pmax+1)/2)*2; if(phi-plo<16){const m=(phi+plo)/2;plo=Math.floor(m-8);phi=plo+16}
+  const ty=v=>bot-(v-lo)/(hi-lo)*ph, py=v=>bot-(v-plo)/(phi-plo)*ph;
   g.clearRect(0,0,W,H); g.textBaseline='middle';
   g.font='11px "Atkinson Hyperlegible",system-ui,sans-serif';
   // total cloud cover as background shading: clearer sky is plain, overcast is a grey wash
@@ -131,8 +144,8 @@ function drawRibbon(){
   let run=null; const night=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10)),m=hm(t);return di>=0&&(m<hm(d.sunrise[di])||m>=hm(d.sunset[di]))};
   for(let i=0;i<=N;i++){const nt=i<N&&night(i);if(nt&&run===null)run=i;if(!nt&&run!==null){g.fillRect(Math.max(L,x(run)-step/2),0,Math.min(x(i-1)+step/2,L+pw)-Math.max(L,x(run)-step/2),bot);run=null}}
   // temperature gridlines and labels
-  g.textAlign='right'; const gs=(hi-lo)>40?10:5;
-  for(let v=lo;v<=hi;v+=gs){const y=ty(v);g.fillStyle=ink;g.globalAlpha=.13;g.fillRect(L,y,pw,1);}
+  g.textAlign='right'; const gs=[1,2,5,10,20].find(q=>(hi-lo)/q<=6);
+  for(let v=Math.ceil(lo/gs)*gs;v<=hi;v+=gs){const y=ty(v);g.fillStyle=ink;g.globalAlpha=.13;g.fillRect(L,y,pw,1);}
   // day dividers and labels
   g.textAlign='center';
   h.time.forEach((t,i)=>{if(!t.endsWith('T00:00'))return;
@@ -156,9 +169,15 @@ function drawRibbon(){
   h.temperature_2m.forEach((v,i)=>g.lineTo(x(i),ty(v)));g.lineTo(x(N-1),bot);g.closePath();g.fill();
   g.fillStyle=rainC;g.globalAlpha=.85;
   h.precipitation.forEach((p,i)=>{if(p>0){const bh=Math.min(1,Math.sqrt(p/6))*ph*.3;g.fillRect(x(i)-bw/2,bot-bh,bw,bh)}});
-  // pressure, 970 to 1040 over the full height
-  g.setLineDash([7,5]);g.lineWidth=2.2;g.strokeStyle=pressC;g.globalAlpha=.95;g.lineJoin='round';g.beginPath();
-  h.pressure_msl.forEach((v,i)=>i?g.lineTo(x(i),py(v)):g.moveTo(x(i),py(v)));g.stroke();g.setLineDash([]);
+  // pressure: dashed, purple (low) through rose at 1016 to orange (high)
+  g.setLineDash([7,5]);g.lineWidth=2.4;g.globalAlpha=.97;g.lineCap='butt';g.lineJoin='round';
+  let along=0;
+  for(let i=1;i<N;i++){
+    const x0=x(i-1),y0=py(h.pressure_msl[i-1]),x1=x(i),y1=py(h.pressure_msl[i]);
+    g.strokeStyle=`rgb(${pressRGB((h.pressure_msl[i-1]+h.pressure_msl[i])/2)})`;g.lineDashOffset=-along;
+    g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();along+=Math.hypot(x1-x0,y1-y0);
+  }
+  g.setLineDash([]);g.lineDashOffset=0;
   // temperature line, coloured by value
   g.lineCap='round';g.lineJoin='round';g.globalAlpha=.9;g.strokeStyle=cardC;g.lineWidth=6;g.beginPath();
   h.temperature_2m.forEach((v,i)=>i?g.lineTo(x(i),ty(v)):g.moveTo(x(i),ty(v)));g.stroke();
@@ -170,7 +189,7 @@ function drawRibbon(){
   g.globalAlpha=1;g.fillStyle='#f2b134';g.fillRect(sx-1.25,0,2.5,bot+4);
   g.lineWidth=2.5;g.strokeStyle=cardC;
   g.fillStyle=`rgb(${tempRGB(h.temperature_2m[idx])})`;g.beginPath();g.arc(sx,ty(h.temperature_2m[idx]),6,0,7);g.fill();g.stroke();
-  g.fillStyle=pressC;g.beginPath();g.arc(sx,py(h.pressure_msl[idx]),5,0,7);g.fill();g.stroke();
+  g.fillStyle=`rgb(${pressRGB(h.pressure_msl[idx])})`;g.beginPath();g.arc(sx,py(h.pressure_msl[idx]),5,0,7);g.fill();g.stroke();
 }
 const rw=$('#ribbonWrap');
 const scrubTo=e=>{if(!data)return;const r=rw.getBoundingClientRect(),N=data.hourly.time.length,f=(e.clientX-r.left-RIB.l)/(r.width-RIB.l-RIB.r);select(Math.round(Math.max(0,Math.min(1,f))*(N-1)))};
@@ -403,4 +422,4 @@ $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view!
 let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{sizeSky();drawRibbon();drawMap()},150)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&place&&data&&!$('#forecast').hidden){const c=store.get('fc:'+place.lat.toFixed(3)+','+place.lon.toFixed(3),null);if(!c||Date.now()-c.at>3600e3)openPlace(place)}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(place) openPlace(place); else show('search');
+if(place) openPlace(place); else {show('forecast');$('#place').textContent='Choose a place';openMenu()}

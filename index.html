@@ -13,11 +13,19 @@
 <body>
 <main>
   <section id="forecast" class="view">
+    <div class="fit">
     <header class="place-bar">
-      <h1 id="place"></h1>
-      <div class="actions"><button id="fav" type="button">Save</button><button id="def" type="button">Make default</button></div>
+      <button id="placeBtn" type="button" class="placebtn" aria-haspopup="true" aria-expanded="false" aria-controls="placePanel"><h1 id="place"></h1><svg class="chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5"/></svg></button>
+      <div id="placePanel" class="panel" hidden>
+        <div class="actions"><button id="fav" type="button">Save</button><button id="def" type="button">Make default</button></div>
+        <form id="searchForm"><input id="q" type="search" placeholder="Search for a town or village" autocomplete="off" aria-label="Town or village"><button>Search</button></form>
+        <button id="locate" type="button">Use where I am now</button>
+        <p id="searchStatus" role="status"></p>
+        <ul id="results"></ul>
+        <h2>Saved places</h2>
+        <ul id="saved"></ul>
+      </div>
     </header>
-    <nav id="favs" aria-label="Saved places"></nav>
     <p id="status" role="status"></p>
     <div class="skyline">
       <div class="readout">
@@ -30,24 +38,16 @@
         </ul>
       </div>
       <div id="ribbonWrap" tabindex="0" role="slider" aria-label="Forecast time"><canvas id="ribbon"></canvas></div>
-      <div class="stepper" role="group" aria-label="Step through time">
-        <button type="button" data-step="-24" aria-label="Back one day">&lsaquo; Day</button>
-        <button type="button" data-step="-1" aria-label="Back one hour">&lsaquo; Hour</button>
-        <button type="button" id="nowBtn" aria-label="Back to now">Now</button>
-        <button type="button" data-step="1" aria-label="Forward one hour">Hour &rsaquo;</button>
-        <button type="button" data-step="24" aria-label="Forward one day">Day &rsaquo;</button>
-      </div>
     </div>
-    <div class="lower">
-      <div class="sky">
-        <canvas id="skyCanvas" role="img" aria-label="Picture of the sky at the selected time"></canvas>
-        <div class="sky-now"><span id="temp"></span><p id="summary"></p></div>
-      </div>
-      <div class="below">
-        <dl id="readings"></dl>
-        <h2>Days ahead</h2>
-        <ol id="days"></ol>
-      </div>
+    <div class="sky">
+      <canvas id="skyCanvas" role="img" aria-label="Picture of the sky at the selected time"></canvas>
+      <div class="sky-now"><span id="temp"></span><p id="summary"></p></div>
+    </div>
+    </div>
+    <div class="below">
+      <dl id="readings"></dl>
+      <h2>Days ahead</h2>
+      <ol id="days"></ol>
     </div>
   </section>
 
@@ -62,19 +62,19 @@
     <div id="legend"></div>
   </section>
 
-  <section id="search" class="view" hidden>
-    <header><h1>Find a place</h1></header>
-    <form id="searchForm"><input id="q" type="search" placeholder="Town or village" autocomplete="off" aria-label="Town or village"><button>Search</button></form>
-    <button id="locate" type="button">Use where I am now</button>
-    <p id="searchStatus" role="status"></p>
-    <ul id="results"></ul>
-    <h2>Saved places</h2>
-    <ul id="saved"></ul>
-  </section>
   <footer>Forecast model: ECMWF IFS, via <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Place names: GeoNames. Outlines: Natural Earth. These are model forecasts, not station observations.</footer>
 </main>
+<div id="stepbar" class="stepbar">
+  <div class="stepper" role="group" aria-label="Step through time">
+      <button type="button" data-step="-24" aria-label="Back one day">&lsaquo; Day</button>
+      <button type="button" data-step="-1" aria-label="Back one hour">&lsaquo; Hour</button>
+      <button type="button" id="nowBtn" aria-label="Back to now">Now</button>
+      <button type="button" data-step="1" aria-label="Forward one hour">Hour &rsaquo;</button>
+      <button type="button" data-step="24" aria-label="Forward one day">Day &rsaquo;</button>
+  </div>
+</div>
 <nav class="tabs">
-  <button data-view="forecast">Forecast</button><button data-view="maps">Maps</button><button data-view="search">Places</button>
+  <button data-view="forecast">Forecast</button><button data-view="maps">Maps</button>
 </nav>
 <script src="coast.js"></script>
 <script src="app.js"></script>
