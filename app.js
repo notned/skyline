@@ -124,7 +124,7 @@ function drawRibbon(){
   const narrow=W<520, L=8, R=8, laneH=narrow?38:46, footH=20;
   RIB.l=L;RIB.r=R;
   const pw=W-L-R, top=laneH+6, bot=H-footH, ph=Math.max(10,bot-top), step=pw/(N-1), bw=Math.max(1.2,step+.4), x=i=>L+i*step;
-  const dark=matchMedia('(prefers-color-scheme: dark)').matches, pStops=PRESS_STOPS(dark);
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches, pStops=PRESS_STOPS(true);
   const pressRGB=v=>colour(pStops,Math.max(970,Math.min(1040,v))).map(Math.round).join(',');
   // both scales fit the data being shown
   const tmin=Math.min(...h.temperature_2m), tmax=Math.max(...h.temperature_2m);
@@ -134,30 +134,30 @@ function drawRibbon(){
   const ty=v=>bot-(v-lo)/(hi-lo)*ph, py=v=>bot-(v-plo)/(phi-plo)*ph;
   g.clearRect(0,0,W,H); g.textBaseline='middle';
   g.font='11px "Atkinson Hyperlegible",system-ui,sans-serif';
-  // total cloud cover as background shading: clearer sky is plain, overcast is a grey wash
+  // sky background: dark blue at night to light blue by day, following sunrise and sunset; cloud cover washes grey over it
+  const lite='#fff', NIGHT=[14,28,62], DAY=[118,176,226];
+  const daylight=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10));if(di<0)return .5;const m=hm(t);return Math.max(0,Math.min(1,Math.min(m-hm(d.sunrise[di]),hm(d.sunset[di])-m)/90+.5))};
   const cc=i=>h.cloud_cover?h.cloud_cover[i]:Math.max(h.cloud_cover_low[i],h.cloud_cover_mid[i],h.cloud_cover_high[i]);
-  const cloudG=g.createLinearGradient(L,0,L+pw,0);
-  for(let i=0;i<N;i++)cloudG.addColorStop(i/(N-1),`rgba(150,160,178,${(.34*cc(i)/100).toFixed(3)})`);
-  g.globalAlpha=1;g.fillStyle=cloudG;g.fillRect(L,0,pw,bot);
-  // night hours, lightly shaded
-  g.fillStyle=ink; g.globalAlpha=.07;
-  let run=null; const night=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10)),m=hm(t);return di>=0&&(m<hm(d.sunrise[di])||m>=hm(d.sunset[di]))};
-  for(let i=0;i<=N;i++){const nt=i<N&&night(i);if(nt&&run===null)run=i;if(!nt&&run!==null){g.fillRect(Math.max(L,x(run)-step/2),0,Math.min(x(i-1)+step/2,L+pw)-Math.max(L,x(run)-step/2),bot);run=null}}
+  g.save();g.beginPath();g.roundRect(L,0,pw,bot,10);g.clip();
+  const skyG=g.createLinearGradient(L,0,L+pw,0), cloudG=g.createLinearGradient(L,0,L+pw,0);
+  for(let i=0;i<N;i++){const l=daylight(i);skyG.addColorStop(i/(N-1),`rgb(${NIGHT.map((v,k)=>Math.round(v+(DAY[k]-v)*l))})`);cloudG.addColorStop(i/(N-1),`rgba(176,184,198,${(.55*cc(i)/100).toFixed(3)})`)}
+  g.globalAlpha=1;g.fillStyle=skyG;g.fillRect(L,0,pw,bot);g.fillStyle=cloudG;g.fillRect(L,0,pw,bot);
+  g.restore();
   // temperature gridlines and labels
   g.textAlign='right'; const gs=[1,2,5,10,20].find(q=>(hi-lo)/q<=6);
-  for(let v=Math.ceil(lo/gs)*gs;v<=hi;v+=gs){const y=ty(v);g.fillStyle=ink;g.globalAlpha=.13;g.fillRect(L,y,pw,1);}
+  for(let v=Math.ceil(lo/gs)*gs;v<=hi;v+=gs){const y=ty(v);g.fillStyle=lite;g.globalAlpha=.16;g.fillRect(L,y,pw,1);}
   // day dividers and labels
   g.textAlign='center';
   h.time.forEach((t,i)=>{if(!t.endsWith('T00:00'))return;
-    g.fillStyle=ink;g.globalAlpha=.16;g.fillRect(x(i),0,1,bot+4);g.globalAlpha=.75;
+    g.fillStyle=lite;g.globalAlpha=.2;g.fillRect(x(i),0,1,bot);g.fillStyle=ink;g.globalAlpha=.75;
     g.fillText(fmt(t,step*24>=58?{weekday:'short',day:'numeric'}:step*24>=36?{weekday:'short'}:{weekday:'narrow'}),x((i+Math.min(i+23,N-1))/2),bot+11)});
   // wind lane
-  g.globalAlpha=.15;g.fillStyle=ink;g.fillRect(L,laneH+2,pw,1);
+  g.globalAlpha=.25;g.fillStyle=lite;g.fillRect(L,laneH+2,pw,1);
     let sh=1; for(const c of [1,2,3,6,12,24]){sh=c;if(step*c>=(narrow?22:30))break}
   const sizes=[0,5.5,9,13.5].map(v=>v*(narrow?1:1.15));
   for(let i=Math.floor(sh/2);i<N;i+=sh){
     const cls=windClass(h.wind_speed_10m[i]);
-    g.save();g.translate(x(i),laneH/2+1);g.globalAlpha=.85;g.fillStyle=ink;
+    g.save();g.translate(x(i),laneH/2+1);g.globalAlpha=.92;g.fillStyle=lite;
     if(!cls){g.beginPath();g.arc(0,0,1.8,0,7);g.fill()}
     else{const s=sizes[cls];g.rotate((h.wind_direction_10m[i]+180)*Math.PI/180);g.beginPath();g.moveTo(0,-s);g.lineTo(s*.62,s*.7);g.lineTo(0,s*.3);g.lineTo(-s*.62,s*.7);g.closePath();g.fill()}
     g.restore();
@@ -185,7 +185,7 @@ function drawRibbon(){
   for(let i=1;i<N;i++){g.strokeStyle=`rgb(${tempRGB((h.temperature_2m[i-1]+h.temperature_2m[i])/2)})`;g.beginPath();g.moveTo(x(i-1),ty(h.temperature_2m[i-1]));g.lineTo(x(i),ty(h.temperature_2m[i]));g.stroke()}
   // now marker and selected time
   const sx=x(idx), nx=x(nowIdx);
-  if(Math.abs(sx-nx)>2){g.fillStyle=ink;g.globalAlpha=.35;g.fillRect(nx,laneH+4,1,bot-laneH-4);if(Math.abs(sx-nx)>30){g.globalAlpha=.7;g.textAlign='left';g.fillText('now',nx+4,top+8)}}
+  if(Math.abs(sx-nx)>2){g.fillStyle=lite;g.globalAlpha=.5;g.fillRect(nx,laneH+4,1,bot-laneH-4);if(Math.abs(sx-nx)>30){g.globalAlpha=.85;g.textAlign='left';g.fillText('now',nx+4,top+8)}}
   g.globalAlpha=1;g.fillStyle='#f2b134';g.fillRect(sx-1.25,0,2.5,bot+4);
   g.lineWidth=2.5;g.strokeStyle=cardC;
   g.fillStyle=`rgb(${tempRGB(h.temperature_2m[idx])})`;g.beginPath();g.arc(sx,ty(h.temperature_2m[idx]),6,0,7);g.fill();g.stroke();
