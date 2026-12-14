@@ -135,12 +135,12 @@ function drawRibbon(){
   g.clearRect(0,0,W,H); g.textBaseline='middle';
   g.font='11px "Atkinson Hyperlegible",system-ui,sans-serif';
   // sky background: dark blue at night to light blue by day, following sunrise and sunset; cloud cover washes grey over it
-  const lite='#fff', NIGHT=[14,28,62], DAY=[118,176,226];
-  const daylight=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10));if(di<0)return .5;const m=hm(t);return Math.max(0,Math.min(1,Math.min(m-hm(d.sunrise[di]),hm(d.sunset[di])-m)/90+.5))};
+  const lite='#fff', NIGHT=[20,38,80], DAY=[124,178,226];
+  const daylight=i=>{const t=h.time[i],di=d.time.indexOf(t.slice(0,10));if(di<0)return .5;const m=hm(t);const x=Math.max(0,Math.min(1,Math.min(m-hm(d.sunrise[di]),hm(d.sunset[di])-m)/300+.5));return x*x*(3-2*x)}; // ~5 hour smooth fade either side of sunrise and sunset
   const cc=i=>h.cloud_cover?h.cloud_cover[i]:Math.max(h.cloud_cover_low[i],h.cloud_cover_mid[i],h.cloud_cover_high[i]);
   g.save();g.beginPath();g.roundRect(L,0,pw,bot,10);g.clip();
   const skyG=g.createLinearGradient(L,0,L+pw,0), cloudG=g.createLinearGradient(L,0,L+pw,0);
-  for(let i=0;i<N;i++){const l=daylight(i);skyG.addColorStop(i/(N-1),`rgb(${NIGHT.map((v,k)=>Math.round(v+(DAY[k]-v)*l))})`);cloudG.addColorStop(i/(N-1),`rgba(176,184,198,${(.55*cc(i)/100).toFixed(3)})`)}
+  for(let i=0;i<N;i++){const l=(daylight(Math.max(0,i-2))+daylight(Math.max(0,i-1))+daylight(i)+daylight(Math.min(N-1,i+1))+daylight(Math.min(N-1,i+2)))/5;skyG.addColorStop(i/(N-1),`rgb(${NIGHT.map((v,k)=>Math.round(v+(DAY[k]-v)*l))})`);cloudG.addColorStop(i/(N-1),`rgba(176,184,198,${(.55*cc(i)/100).toFixed(3)})`)}
   g.globalAlpha=1;g.fillStyle=skyG;g.fillRect(L,0,pw,bot);g.fillStyle=cloudG;g.fillRect(L,0,pw,bot);
   g.restore();
   // temperature gridlines and labels
